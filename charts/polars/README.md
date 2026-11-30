@@ -714,6 +714,38 @@ worker:
 
 cudf-polars needs Python 3.12 or later, which the default `runtime.composed.runtime` image has. Each worker installs cudf-polars and its CUDA libraries when it starts, which takes a while. The prebuilt runtime ignores `worker.gpu.requirements`: install these packages in its image instead, which also makes workers start faster.
 
+### NVLink
+
+GPUs exchange data over NVLink only from GPU memory that they can share with each other. With cudf-polars' default memory pool, they exchange data through host memory or the network instead, even between the GPUs of one worker.
+
+Between the GPUs of one worker, a pool on top of `cudaMalloc` can be shared. Set it with the environment variables that cudf-polars reads its memory pool from. This pool takes its whole size up front, here 72 GiB, about 90% of the memory of an H100:
+
+```yaml
+worker:
+  deployment:
+    runtimeContainer:
+      env:
+        - name: CUDF_POLARS__MEMORY_RESOURCE_CONFIG__QUALNAME
+          value: rmm.mr.PoolMemoryResource
+        - name: CUDF_POLARS__MEMORY_RESOURCE_CONFIG__OPTIONS
+          value: '{"upstream_mr": {"qualname": "rmm.mr.CudaMemoryResource"}, "initial_pool_size": 77309411328, "maximum_pool_size": 77309411328}'
+```
+
+Between nodes, the memory has to come from a pool that exports fabric handles, and those need an IMEX channel. On a Multi-Node NVLink system such as GB200 NVL72, a ComputeDomain of the [NVIDIA DRA driver for GPUs](https://github.com/NVIDIA/k8s-dra-driver-gpu) provides the IMEX channels. Enable it to have the chart create a ComputeDomain, give every worker a channel from it and set up the memory pool:
+
+```yaml
+worker:
+  gpu:
+    enabled: true
+    count: 4
+    computeDomain:
+      enabled: true
+      # 90% of a GPU with 186 GB of memory, as cudf-polars' default pool keeps at most
+      releaseThreshold: 167400000000
+```
+
+The GPUs then exchange data over NVLink within a node and between the nodes of an NVLink domain. Each node runs at most one worker, so give each worker all GPUs of its node. Without an IMEX channel, creating this pool fails, and so does every GPU query.
+
 ## Maintainers
 
 | Name | Email | Url |
@@ -860,11 +892,14 @@ cudf-polars needs Python 3.12 or later, which the default `runtime.composed.runt
 | lineage.transport.http.endpoint | string | `"http://marquez.default.svc.cluster.local:5000"` | Transport protocol to use for lineage export |
 | worker.extras.hdfs.enabled | bool | `false` | Whether to enable support for HDFS |
 | worker.extras.pyiceberg.enabled | bool | `false` | Whether to enable support for pyiceberg. For metadata access, two python packages must be installed on the worker virtual environment, i.e. hdfs-native and pyiceberg. Use a prebuilt image or .Values.runtime.composed.requirements. |
-| worker.gpu | object | `{"count":1,"enabled":false,"requirements":"--extra-index-url https://pypi.anaconda.org/rapidsai-wheels-nightly/simple\ncudf-polars-cu13>=26.12.0a0,<26.13\nnvidia-ml-py>=12\n","resourceName":"nvidia.com/gpu"}` | Run queries on NVIDIA GPUs with cudf-polars. A query runs on the GPUs when it passes `engine="gpu"` to `.remote()`. GPU support is unstable. The cluster needs the NVIDIA device plugin, which the NVIDIA GPU Operator installs. |
+| worker.gpu | object | `{"computeDomain":{"enabled":false,"releaseThreshold":null},"count":1,"enabled":false,"requirements":"--extra-index-url https://pypi.anaconda.org/rapidsai-wheels-nightly/simple\ncudf-polars-cu13>=26.12.0a0,<26.13\nnvidia-ml-py>=12\n","resourceName":"nvidia.com/gpu"}` | Run queries on NVIDIA GPUs with cudf-polars. A query runs on the GPUs when it passes `engine="gpu"` to `.remote()`. GPU support is unstable. The cluster needs the NVIDIA device plugin, which the NVIDIA GPU Operator installs. |
 | worker.gpu.enabled | bool | `false` | Whether every worker requests GPUs and runs GPU queries. |
 | worker.gpu.count | int | `1` | Number of GPUs per worker. The worker runs one cudf-polars process per GPU. |
 | worker.gpu.resourceName | string | `"nvidia.com/gpu"` | Extended resource that the GPUs are requested as. Change it when the device plugin advertises GPUs under another name. |
 | worker.gpu.requirements | string | `"--extra-index-url https://pypi.anaconda.org/rapidsai-wheels-nightly/simple\ncudf-polars-cu13>=26.12.0a0,<26.13\nnvidia-ml-py>=12\n"` | Python requirements that the workers install in the composed runtime, in addition to `runtime.composed.requirements`. Install `cudf-polars-cu13` for NVIDIA driver 580 or newer, or `cudf-polars-cu12` for older drivers, never both. cudf-polars needs Python 3.12 or later. The RAPIDS nightly index holds the cudf-polars 26.12 nightlies, and the 26.12 releases once they are out. With the prebuilt runtime, install these in the image instead. |
+| worker.gpu.computeDomain | object | `{"enabled":false,"releaseThreshold":null}` | Exchange data between GPUs over NVLink, also between the nodes of a Multi-Node NVLink system such as GB200 NVL72. See [NVLink](#nvlink). |
+| worker.gpu.computeDomain.enabled | bool | `false` | Whether to create a ComputeDomain, give every worker an IMEX channel from it, and have cudf-polars allocate GPU memory from a pool that UCX can share over NVLink. Needs the NVIDIA DRA driver for GPUs with ComputeDomains. Each node runs at most one worker. |
+| worker.gpu.computeDomain.releaseThreshold | string | `nil` | Size in bytes above which the memory pool of a GPU returns free memory to the GPU. cudf-polars' default pool uses 90% of the GPU's memory. Unset, the pool keeps all the memory it has taken. |
 | worker.outOfCore | object | `{"diskBudgetMB":null,"memoryBudgetFraction":null,"memoryBudgetMB":null,"oomKillThresholdMB":null,"spillDir":"/app/temporary_data/spill"}` | Out-of-core execution: when memory runs low, workers spill data to disk instead of running out of memory. |
 | worker.outOfCore.spillDir | string | `"/app/temporary_data/spill"` | Directory for spill files. The default is on the `temporaryData` volume. Sets `POLARS_OOC_SPILL_DIR`. |
 | worker.outOfCore.memoryBudgetFraction | string | `nil` | Start spilling when memory use exceeds this fraction of the container memory limit, or of the node memory without a limit. Leave unset for the Polars default (0.8). Sets `POLARS_OOC_MEMORY_BUDGET_FRACTION`. |

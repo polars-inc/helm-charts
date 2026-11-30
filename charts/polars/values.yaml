@@ -438,6 +438,13 @@ worker:
       --extra-index-url https://pypi.anaconda.org/rapidsai-wheels-nightly/simple
       cudf-polars-cu13>=26.12.0a0,<26.13
       nvidia-ml-py>=12
+    # -- Exchange data between GPUs over NVLink, also between the nodes of a Multi-Node NVLink system such as GB200 NVL72. See [NVLink](#nvlink).
+    computeDomain:
+      # -- Whether to create a ComputeDomain, give every worker an IMEX channel from it, and have cudf-polars allocate GPU memory from a pool that UCX can share over NVLink. Needs the NVIDIA DRA driver for GPUs with ComputeDomains. Each node runs at most one worker.
+      enabled: false
+      # @schema type: [integer, 'null']; minimum: 0
+      # -- Size in bytes above which the memory pool of a GPU returns free memory to the GPU. cudf-polars' default pool uses 90% of the GPU's memory. Unset, the pool keeps all the memory it has taken.
+      releaseThreshold:
 
   # -- Out-of-core execution: when memory runs low, workers spill data to disk instead of running out of memory.
   outOfCore:

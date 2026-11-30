@@ -292,6 +292,17 @@ spec:
             - name: NANOOK__worker__extras__cudf_polars__enabled
               value: "true"
 {{- end }}
+{{- if include "polars.worker.computeDomain" . }}
+  {{- $options := dict "enable_fabric" true }}
+  {{- if not (kindIs "invalid" .Values.worker.gpu.computeDomain.releaseThreshold) }}
+    {{- $_ := set $options "release_threshold" (int64 .Values.worker.gpu.computeDomain.releaseThreshold) }}
+  {{- end }}
+            # UCX shares memory from an async pool over NVLink only if the pool exports fabric handles
+            - name: CUDF_POLARS__MEMORY_RESOURCE_CONFIG__QUALNAME
+              value: rmm.mr.CudaAsyncMemoryResource
+            - name: CUDF_POLARS__MEMORY_RESOURCE_CONFIG__OPTIONS
+              value: {{ toJson $options | quote }}
+{{- end }}
             - name: PLC_LOG_LEVEL
               value: {{ .Values.logLevel | quote }}
             - name: RUST_BACKTRACE
@@ -347,6 +358,9 @@ spec:
   {{- $_ := set $limits .Values.worker.gpu.resourceName .Values.worker.gpu.count }}
   {{- $_ := set $resources "limits" $limits }}
 {{- end }}
+{{- if include "polars.worker.computeDomain" . }}
+  {{- $_ := set $resources "claims" (append ($resources.claims | default list) (dict "name" "imex-channel")) }}
+{{- end }}
 {{- with $resources }}
           resources:
             {{ toYaml . | nindent 12 }}
@@ -385,6 +399,11 @@ spec:
 {{- end }}
 {{- if .Values.worker.deployment.runtimeClassName }}
       runtimeClassName: {{ .Values.worker.deployment.runtimeClassName | quote }}
+{{- end }}
+{{- if include "polars.worker.computeDomain" . }}
+      resourceClaims:
+        - name: imex-channel
+          resourceClaimTemplateName: {{ include "polars.worker.fullname" . }}-imex-channel
 {{- end }}
       volumes:
         - name: temporary-data

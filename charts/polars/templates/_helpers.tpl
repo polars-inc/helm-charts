@@ -398,6 +398,13 @@ Validate runtime
 {{- end }}
 
 {{/*
+Whether the workers are in a ComputeDomain, which only GPU workers can be. Empty when they aren't.
+*/}}
+{{- define "polars.worker.computeDomain" -}}
+  {{- if and .Values.worker.gpu.enabled .Values.worker.gpu.computeDomain.enabled -}}true{{- end -}}
+{{- end }}
+
+{{/*
 Verify that we're using composed runtime
 */}}
 {{- define "polars.isRuntimeComposed" -}}

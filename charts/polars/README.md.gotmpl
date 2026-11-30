@@ -718,6 +718,38 @@ worker:
 
 cudf-polars needs Python 3.12 or later, which the default `runtime.composed.runtime` image has. Each worker installs cudf-polars and its CUDA libraries when it starts, which takes a while. The prebuilt runtime ignores `worker.gpu.requirements`: install these packages in its image instead, which also makes workers start faster.
 
+### NVLink
+
+GPUs exchange data over NVLink only from GPU memory that they can share with each other. With cudf-polars' default memory pool, they exchange data through host memory or the network instead, even between the GPUs of one worker.
+
+Between the GPUs of one worker, a pool on top of `cudaMalloc` can be shared. Set it with the environment variables that cudf-polars reads its memory pool from. This pool takes its whole size up front, here 72 GiB, about 90% of the memory of an H100:
+
+```yaml
+worker:
+  deployment:
+    runtimeContainer:
+      env:
+        - name: CUDF_POLARS__MEMORY_RESOURCE_CONFIG__QUALNAME
+          value: rmm.mr.PoolMemoryResource
+        - name: CUDF_POLARS__MEMORY_RESOURCE_CONFIG__OPTIONS
+          value: '{"upstream_mr": {"qualname": "rmm.mr.CudaMemoryResource"}, "initial_pool_size": 77309411328, "maximum_pool_size": 77309411328}'
+```
+
+Between nodes, the memory has to come from a pool that exports fabric handles, and those need an IMEX channel. On a Multi-Node NVLink system such as GB200 NVL72, a ComputeDomain of the [NVIDIA DRA driver for GPUs](https://github.com/NVIDIA/k8s-dra-driver-gpu) provides the IMEX channels. Enable it to have the chart create a ComputeDomain, give every worker a channel from it and set up the memory pool:
+
+```yaml
+worker:
+  gpu:
+    enabled: true
+    count: 4
+    computeDomain:
+      enabled: true
+      # 90% of a GPU with 186 GB of memory, as cudf-polars' default pool keeps at most
+      releaseThreshold: 167400000000
+```
+
+The GPUs then exchange data over NVLink within a node and between the nodes of an NVLink domain. Each node runs at most one worker, so give each worker all GPUs of its node. Without an IMEX channel, creating this pool fails, and so does every GPU query.
+
 
 {{ template "chart.maintainersSection" . }}
 
