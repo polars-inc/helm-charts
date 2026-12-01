@@ -744,7 +744,11 @@ worker:
       releaseThreshold: 167400000000
 ```
 
-The GPUs then exchange data over NVLink within a node and between the nodes of an NVLink domain. Each node runs at most one worker, so give each worker all GPUs of its node. Without an IMEX channel, creating this pool fails, and so does every GPU query.
+The GPUs then exchange data over NVLink within a node and between the nodes of an NVLink domain. Without an IMEX channel, creating this pool fails, and so does every GPU query.
+
+NVLink only connects the nodes of one NVLink clique, such as one NVL72 rack, which the `nvidia.com/gpu.clique` node label names. So the workers only run on nodes with that label, and all in the clique of the first worker. Workers that don't fit in that clique stay pending.
+
+By default, the DRA driver gives the IMEX channel of a node to one pod, so each node runs at most one worker. Give each worker all GPUs of its node, because no other worker can use the rest. With the driver's alpha `ComputeDomainChannelReservations` feature gate, the workers on a node share its channel, so several workers can run on one node. This only applies to a ComputeDomain created after the gate was enabled. See [Run several workload pods per node](https://dra-driver-nvidia-gpu.sigs.k8s.io/docs/guides/compute-domain-workloads/#run-several-workload-pods-per-node).
 
 ## Maintainers
 
@@ -898,7 +902,7 @@ The GPUs then exchange data over NVLink within a node and between the nodes of a
 | worker.gpu.resourceName | string | `"nvidia.com/gpu"` | Extended resource that the GPUs are requested as. Change it when the device plugin advertises GPUs under another name. |
 | worker.gpu.requirements | string | `"--extra-index-url https://pypi.anaconda.org/rapidsai-wheels-nightly/simple\ncudf-polars-cu13>=26.12.0a0,<26.13\nnvidia-ml-py>=12\n"` | Python requirements that the workers install in the composed runtime, in addition to `runtime.composed.requirements`. Install `cudf-polars-cu13` for NVIDIA driver 580 or newer, or `cudf-polars-cu12` for older drivers, never both. cudf-polars needs Python 3.12 or later. The RAPIDS nightly index holds the cudf-polars 26.12 nightlies, and the 26.12 releases once they are out. With the prebuilt runtime, install these in the image instead. |
 | worker.gpu.computeDomain | object | `{"enabled":false,"releaseThreshold":null}` | Exchange data between GPUs over NVLink, also between the nodes of a Multi-Node NVLink system such as GB200 NVL72. See [NVLink](#nvlink). |
-| worker.gpu.computeDomain.enabled | bool | `false` | Whether to create a ComputeDomain, give every worker an IMEX channel from it, and have cudf-polars allocate GPU memory from a pool that UCX can share over NVLink. Needs the NVIDIA DRA driver for GPUs with ComputeDomains. Each node runs at most one worker. |
+| worker.gpu.computeDomain.enabled | bool | `false` | Whether to create a ComputeDomain, give every worker an IMEX channel from it, keep the workers in one NVLink clique, and have cudf-polars allocate GPU memory from a pool that UCX can share over NVLink. Needs the NVIDIA DRA driver for GPUs with ComputeDomains. Each node runs at most one worker, unless the driver's `ComputeDomainChannelReservations` feature gate is enabled. See [NVLink](#nvlink). |
 | worker.gpu.computeDomain.releaseThreshold | string | `nil` | Size in bytes above which the memory pool of a GPU returns free memory to the GPU. cudf-polars' default pool uses 90% of the GPU's memory. Unset, the pool keeps all the memory it has taken. |
 | worker.outOfCore | object | `{"diskBudgetMB":null,"memoryBudgetFraction":null,"memoryBudgetMB":null,"oomKillThresholdMB":null,"spillDir":"/app/temporary_data/spill"}` | Out-of-core execution: when memory runs low, workers spill data to disk instead of running out of memory. |
 | worker.outOfCore.spillDir | string | `"/app/temporary_data/spill"` | Directory for spill files. The default is on the `temporaryData` volume. Sets `POLARS_OOC_SPILL_DIR`. |

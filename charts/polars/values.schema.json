@@ -2126,7 +2126,7 @@
                             "type": "object",
                             "properties": {
                                 "enabled": {
-                                    "description": "Whether to create a ComputeDomain, give every worker an IMEX channel from it, and have cudf-polars allocate GPU memory from a pool that UCX can share over NVLink. Needs the NVIDIA DRA driver for GPUs with ComputeDomains. Each node runs at most one worker.",
+                                    "description": "Whether to create a ComputeDomain, give every worker an IMEX channel from it, keep the workers in one NVLink clique, and have cudf-polars allocate GPU memory from a pool that UCX can share over NVLink. Needs the NVIDIA DRA driver for GPUs with ComputeDomains. Each node runs at most one worker, unless the driver's `ComputeDomainChannelReservations` feature gate is enabled. See [NVLink](#nvlink).",
                                     "type": "boolean"
                                 },
                                 "releaseThreshold": {

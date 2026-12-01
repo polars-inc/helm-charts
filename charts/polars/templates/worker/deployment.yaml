@@ -469,7 +469,16 @@ spec:
       nodeSelector:
         {{ toYaml . | nindent 8 }}
 {{- end }}
-{{- with .Values.worker.deployment.affinity }}
+{{- $affinity := deepCopy (.Values.worker.deployment.affinity | default dict) }}
+{{- if include "polars.worker.computeDomain" . }}
+  {{- /* NVLink connects only the nodes of one clique, so keep all workers in the clique of the first */}}
+  {{- $selector := merge (dict "app.kubernetes.io/component" "worker") (include "polars.selectorLabels" . | fromYaml) }}
+  {{- $term := dict "labelSelector" (dict "matchLabels" $selector) "topologyKey" "nvidia.com/gpu.clique" }}
+  {{- $podAffinity := $affinity.podAffinity | default dict }}
+  {{- $_ := set $podAffinity "requiredDuringSchedulingIgnoredDuringExecution" (append ($podAffinity.requiredDuringSchedulingIgnoredDuringExecution | default list) $term) }}
+  {{- $_ := set $affinity "podAffinity" $podAffinity }}
+{{- end }}
+{{- with $affinity }}
       affinity:
         {{ toYaml . | nindent 8 }}
 {{- end }}

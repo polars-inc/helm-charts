@@ -748,7 +748,11 @@ worker:
       releaseThreshold: 167400000000
 ```
 
-The GPUs then exchange data over NVLink within a node and between the nodes of an NVLink domain. Each node runs at most one worker, so give each worker all GPUs of its node. Without an IMEX channel, creating this pool fails, and so does every GPU query.
+The GPUs then exchange data over NVLink within a node and between the nodes of an NVLink domain. Without an IMEX channel, creating this pool fails, and so does every GPU query.
+
+NVLink only connects the nodes of one NVLink clique, such as one NVL72 rack, which the `nvidia.com/gpu.clique` node label names. So the workers only run on nodes with that label, and all in the clique of the first worker. Workers that don't fit in that clique stay pending.
+
+By default, the DRA driver gives the IMEX channel of a node to one pod, so each node runs at most one worker. Give each worker all GPUs of its node, because no other worker can use the rest. With the driver's alpha `ComputeDomainChannelReservations` feature gate, the workers on a node share its channel, so several workers can run on one node. This only applies to a ComputeDomain created after the gate was enabled. See [Run several workload pods per node](https://dra-driver-nvidia-gpu.sigs.k8s.io/docs/guides/compute-domain-workloads/#run-several-workload-pods-per-node).
 
 
 {{ template "chart.maintainersSection" . }}
