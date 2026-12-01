@@ -1,0 +1,14 @@
+{{- if include "polars.worker.computeDomain" . }}
+apiVersion: resource.nvidia.com/v1beta1
+kind: ComputeDomain
+metadata:
+  name: {{ include "polars.worker.fullname" . }}
+  labels:
+    {{- include "polars.labels" . | nindent 4 }}
+spec:
+  # Deprecated, 0 lets the domain grow and shrink with the workers
+  numNodes: 0
+  channel:
+    resourceClaimTemplate:
+      name: {{ include "polars.worker.fullname" . }}-imex-channel
+{{- end }}

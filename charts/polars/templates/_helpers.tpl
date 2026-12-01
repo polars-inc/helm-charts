@@ -364,6 +364,18 @@ Verify that .Values.runtime.composed.polarsExtras contains cloudpickle and retur
 {{- end }}
 
 {{/*
+Python requirements that workers install in the composed runtime: runtime.composed.requirements,
+plus worker.gpu.requirements when GPUs are enabled. Empty when there are none.
+*/}}
+{{- define "polars.worker.requirements" -}}
+  {{- $requirements := list .Values.runtime.composed.requirements -}}
+  {{- if .Values.worker.gpu.enabled -}}
+    {{- $requirements = append $requirements .Values.worker.gpu.requirements -}}
+  {{- end -}}
+  {{- $requirements | compact | join "\n" -}}
+{{- end }}
+
+{{/*
 Whether the composed runtime mounts the distribution image read-only instead of
 copying it in with an init container.
 */}}
@@ -383,6 +395,13 @@ Validate runtime
   {{- if and (not .Values.runtime.composed.enabled) (not .Values.runtime.prebuilt.enabled) }}
     {{- fail "Runtime error: either .Values.runtime.composed.enabled or .Values.runtime.prebuilt.enabled is required" }}
   {{- end }}
+{{- end }}
+
+{{/*
+Whether the workers are in a ComputeDomain, which only GPU workers can be. Empty when they aren't.
+*/}}
+{{- define "polars.worker.computeDomain" -}}
+  {{- if and .Values.worker.gpu.enabled .Values.worker.gpu.computeDomain.enabled -}}true{{- end -}}
 {{- end }}
 
 {{/*
