@@ -145,10 +145,6 @@ spec:
             - name: UV_PATH
               value: "/emptydir/bin/uv"
 {{- end }}
-{{- if .Values.telemetry.otlpEndpoint }}
-            - name: OTLP_ENDPOINT
-              value: {{ .Values.telemetry.otlpEndpoint | quote }}
-{{- end }}
 {{- if include "polars.isOnPremLicense" . }}
             - name: NANOOK__license__on_prem__client_id
               {{ include "polars.envVarValue" .Values.license.onPrem.clientId | nindent 14 }}
@@ -320,18 +316,17 @@ spec:
               value: {{ . | quote }}
   {{- end }}
 {{- end }}
-            - name: PLC_LOG_LEVEL
-              value: {{ .Values.logLevel | quote }}
             - name: RUST_BACKTRACE
               value: "full"
 {{- if .Values.acceptEula }}
             - name: POLARS_EULA_ACCEPTED
               value: "yes"
 {{- end }}
-            - name: OTEL_SERVICE_NAME
-              value: {{ include "polars.scheduler.fullname" . }}
+{{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+{{- end }}
 {{- with .Values.scheduler.deployment.runtimeContainer.env }}
-            {{ toYaml . | nindent 12 }}
+            {{- toYaml . | nindent 12 }}
 {{- end }}
 {{- if .Values.scheduler.deployment.runtimeContainer.lifecycleHooks }}
           lifecycle:

@@ -1,6 +1,6 @@
 # Polars Nanook compute: Extremely fast distributed Query Engine for DataFrames
 
-![Version: 3.2.1](https://img.shields.io/badge/Version-3.2.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.10.2](https://img.shields.io/badge/AppVersion-0.10.2-informational?style=flat-square)
+![Version: 4.0.0](https://img.shields.io/badge/Version-4.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.1](https://img.shields.io/badge/AppVersion-0.11.1-informational?style=flat-square)
 
 Distributed query execution engine for Polars
 
@@ -194,21 +194,21 @@ ENV POLARS_EXTRAS="async,cloudpickle,database,deltalake,fsspec,iceberg,numpy,pan
 SHELL ["/bin/bash", "-c"]
 RUN --mount=from=ghcr.io/astral-sh/uv:0.9.8,source=/uv,target=/bin/uv \
     --mount=type=cache,target=/root/.cache/uv \
-    --mount=from=polarsinc/polars-nanook-compute:0.10.2,source=/opt/whl/polars-2.1.0-py3-none-any.whl,target=/opt/polars-2.1.0-py3-none-any.whl \
+    --mount=from=polarsinc/polars-nanook-compute:0.11.1,source=/opt/whl/polars-2.2.0-py3-none-any.whl,target=/opt/polars-2.2.0-py3-none-any.whl \
     --mount=type=bind,source=./requirements.txt,target=/opt/requirements.txt \
     # install polars with extras from wheel overriding to prevent installation of runtimes as those are already included in pc-cublet \
     echo -e "\
-polars[$POLARS_EXTRAS] @ file:///opt/polars-2.1.0-py3-none-any.whl\n\
+polars[$POLARS_EXTRAS] @ file:///opt/polars-2.2.0-py3-none-any.whl\n\
 polars-runtime-32; sys_platform == 'never'\n\
 polars-runtime-64; sys_platform == 'never'\n\
 polars-runtime-compat; sys_platform == 'never'\n" | \
   uv pip install \
   -r requirements.txt \
-  "polars[$POLARS_EXTRAS] @ file:///opt/polars-2.1.0-py3-none-any.whl" \
+  "polars[$POLARS_EXTRAS] @ file:///opt/polars-2.2.0-py3-none-any.whl" \
   --system \
   --overrides=-
 
-COPY --from=polarsinc/polars-nanook-compute:0.10.2 /opt/bin/pc-cublet /opt/bin/pc-cublet
+COPY --from=polarsinc/polars-nanook-compute:0.11.1 /opt/bin/pc-cublet /opt/bin/pc-cublet
 
 CMD ["/opt/bin/pc-cublet", "service"]
 ```
@@ -620,7 +620,17 @@ The dashboard for Polars Nanook compute can be accessed at `http://localhost:300
 
 ## Telemetry
 
-Polars Nanook compute uses OpenTelemetry as its telemetry framework. To receive OTLP metrics and traces, configure `telemetry.otlpEndpoint` to point to your OTLP collector. Logs are written to stdout in JSON format. For the compute plane, the log level can be configured using the `logLevel` value (see values section below).
+Logs are written to stdout in JSON format, at level `info` by default. To change that, set `RUST_LOG` in `env` to a [filter](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives). For example, `info,object_store=off,pc_=debug` adds debug logs from the compute plane only. The same filter applies to logs exported over OTLP.
+
+The scheduler and the workers can export traces and logs over OTLP. They read the standard OpenTelemetry environment variables, which you set in `env` so that both get them:
+
+```yaml
+env:
+  - name: OTEL_EXPORTER_OTLP_ENDPOINT
+    value: http://otel-collector.monitoring:4318
+```
+
+Nothing is exported unless an endpoint is set. See [OpenTelemetry and logs](https://docs.nanook.pola.rs/deploy/configure/monitoring/#opentelemetry-and-logs) for the variables and where Polars Nanook differs from the specification. To set a variable for one component only, such as a different `OTEL_SERVICE_NAME`, use `scheduler.deployment.runtimeContainer.env` or `worker.deployment.runtimeContainer.env`.
 
 ## Scaling
 
@@ -725,8 +735,7 @@ See [HDFS Integration](https://docs.nanook.pola.rs/run/hdfs/) for more informati
 | runtime.composed.runtime.tag | string | `"3.13.9-slim-bookworm"` | Container image tag. More info: https://kubernetes.io/docs/concepts/containers/images |
 | runtime.composed.runtime.pullPolicy | string | `""` | Image pull policy. One of Always, Never, IfNotPresent. Defaults to Always if :latest tag is specified, or IfNotPresent otherwise. Cannot be updated. More info: https://kubernetes.io/docs/concepts/containers/images#updating-images |
 | runtime.composed.imageVolume.enabled | bool | `false` | Mount the Polars distribution image read-only as an OCI image volume instead of copying it into an emptyDir with an init container, which removes the copy and its writeback from pod startup. Only enable this where the cluster supports image volumes: Kubernetes 1.33 or later with a container runtime that implements them (containerd 2.1 or later, CRI-O 1.31 or later). |
-| telemetry.otlpEndpoint | string | `""` | Endpoint to send OTLP traces and metrics to. |
-| logLevel | string | `"info"` | One of "off", "error", "warn", "info", "debug", "trace". |
+| env | list | `[]` | Environment variables for both the scheduler and worker runtime containers, for example `RUST_LOG` for the log filter or the `OTEL_*` variables that configure OTLP export. They come after the variables the chart sets, followed by the per-component `runtimeContainer.env` lists. |
 | workerHeartbeatIntervalSecs | int | `5` | Heartbeat interval between polars workers and the scheduler in seconds. |
 | disableHostMetrics | bool | `false` | Disable host metrics collection for the dashboard |
 | anonymousResults | object | `{"abs":{"enabled":false,"endpoint":"az://my-storage-location/path/to/dir","options":[],"presignDuration":"8h"},"gcs":{"enabled":false,"endpoint":"gs://my-storage-location/path/to/dir","options":[],"presignDuration":"8h"},"s3":{"enabled":false,"endpoint":"s3://my-bucket/path/to/dir","options":[],"presignDuration":"8h"},"sharedFilesystem":{"enabled":false,"path":"/mnt/nfs/anonymous-results"},"temporaryStorage":{"enabled":false,"presignDuration":"8h","presignEndpointUrl":"http://localhost:8333"}}` | Ephemeral storage for queries that don't specify a result location. Recommended to use S3 storage for persistence of results, but a volume claim may also be used. The compute plane does not automatically clean up anonymous results. |
@@ -827,6 +836,7 @@ See [HDFS Integration](https://docs.nanook.pola.rs/run/hdfs/) for more informati
 | lineage.transport.http.endpoint | string | `"http://marquez.default.svc.cluster.local:5000"` | Transport protocol to use for lineage export |
 | worker.extras.hdfs.enabled | bool | `false` | Whether to enable support for HDFS |
 | worker.extras.pyiceberg.enabled | bool | `false` | Whether to enable support for pyiceberg. For metadata access, two python packages must be installed on the worker virtual environment, i.e. hdfs-native and pyiceberg. Use a prebuilt image or .Values.runtime.composed.requirements. |
+| worker.extras.deltalake.enabled | bool | `false` | Whether to enable Delta Lake sinks. Workers check at startup that the deltalake package (1.2.0 or later) is installed, which the default `runtime.composed.polarsExtras` does. |
 | worker.outOfCore | object | `{"diskBudgetMB":null,"memoryBudgetFraction":null,"memoryBudgetMB":null,"oomKillThresholdMB":null,"spillDir":"/app/temporary_data/spill"}` | Out-of-core execution: when memory runs low, workers spill data to disk instead of running out of memory. |
 | worker.outOfCore.spillDir | string | `"/app/temporary_data/spill"` | Directory for spill files. The default is on the `temporaryData` volume. Sets `POLARS_OOC_SPILL_DIR`. |
 | worker.outOfCore.memoryBudgetFraction | string | `nil` | Start spilling when memory use exceeds this fraction of the container memory limit, or of the node memory without a limit. Leave unset for the Polars default (0.8). Sets `POLARS_OOC_MEMORY_BUDGET_FRACTION`. |

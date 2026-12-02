@@ -133,10 +133,6 @@ spec:
             - name: UV_PATH
               value: "/emptydir/bin/uv"
 {{- end }}
-{{- if .Values.telemetry.otlpEndpoint }}
-            - name: OTLP_ENDPOINT
-              value: {{ .Values.telemetry.otlpEndpoint | quote }}
-{{- end }}
             - name: NANOOK__static_leader__leader_instance_id
               value: "{{ include "polars.worker.fullname" . }}-0"
             - name: NANOOK__static_leader__scheduler_service__public_addr__hostname
@@ -288,8 +284,10 @@ spec:
             - name: NANOOK__worker__extras__pyiceberg__enabled
               value: "true"
 {{- end }}
-            - name: PLC_LOG_LEVEL
-              value: {{ .Values.logLevel | quote }}
+{{- if .Values.worker.extras.deltalake.enabled }}
+            - name: NANOOK__worker__extras__deltalake__enabled
+              value: "true"
+{{- end }}
             - name: RUST_BACKTRACE
               value: "full"
             - name: POLARS_TEMP_DIR
@@ -326,10 +324,11 @@ spec:
             - name: NANOOK__cpu_reserved
               value: {{ . | quote }}
 {{- end }}
-            - name: OTEL_SERVICE_NAME
-              value: {{ include "polars.worker.fullname" . }}
+{{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+{{- end }}
 {{- with .Values.worker.deployment.runtimeContainer.env }}
-            {{ toYaml . | nindent 12 }}
+            {{- toYaml . | nindent 12 }}
 {{- end }}
 {{- if .Values.worker.deployment.runtimeContainer.lifecycleHooks }}
           lifecycle:
