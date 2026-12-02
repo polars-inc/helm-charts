@@ -277,6 +277,17 @@
             "description": "Disable host metrics collection for the dashboard",
             "type": "boolean"
         },
+        "env": {
+            "allOf": [
+                {
+                    "description": "Environment variables for both the scheduler and worker runtime containers, for example `RUST_LOG` for the log filter or the `OTEL_*` variables that configure OTLP export. The per-component `runtimeContainer.env` lists come after these, so they override an entry with the same name.",
+                    "type": "array"
+                },
+                {
+                    "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.core.v1.Container/properties/env"
+                }
+            ]
+        },
         "fullnameOverride": {
             "description": "Override the full name of the chart",
             "type": "string"
@@ -456,10 +467,6 @@
                 }
             },
             "additionalProperties": false
-        },
-        "logLevel": {
-            "description": "One of \"off\", \"error\", \"warn\", \"info\", \"debug\", \"trace\".",
-            "type": "string"
         },
         "nameOverride": {
             "description": "Override the name of the chart",
@@ -1222,16 +1229,6 @@
                         }
                     },
                     "additionalProperties": false
-                }
-            },
-            "additionalProperties": false
-        },
-        "telemetry": {
-            "type": "object",
-            "properties": {
-                "otlpEndpoint": {
-                    "description": "Endpoint to send OTLP traces and metrics to.",
-                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -2094,6 +2091,16 @@
                 "extras": {
                     "type": "object",
                     "properties": {
+                        "deltalake": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "description": "Whether to enable Delta Lake sinks. Workers check at startup that the deltalake package (1.2.0 or later) is installed, which the default `runtime.composed.polarsExtras` does.",
+                                    "type": "boolean"
+                                }
+                            },
+                            "additionalProperties": false
+                        },
                         "hdfs": {
                             "type": "object",
                             "properties": {

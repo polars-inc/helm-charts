@@ -112,12 +112,9 @@ runtime:
       # -- Mount the Polars distribution image read-only as an OCI image volume instead of copying it into an emptyDir with an init container, which removes the copy and its writeback from pod startup. Only enable this where the cluster supports image volumes: Kubernetes 1.33 or later with a container runtime that implements them (containerd 2.1 or later, CRI-O 1.31 or later).
       enabled: false
 
-telemetry:
-  # -- Endpoint to send OTLP traces and metrics to.
-  otlpEndpoint: ""
-
-# -- One of "off", "error", "warn", "info", "debug", "trace".
-logLevel: "info"
+# @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container/properties/env
+# -- Environment variables for both the scheduler and worker runtime containers, for example `RUST_LOG` for the log filter or the `OTEL_*` variables that configure OTLP export. The per-component `runtimeContainer.env` lists come after these, so they override an entry with the same name.
+env: []
 
 # -- Heartbeat interval between polars workers and the scheduler in seconds.
 workerHeartbeatIntervalSecs: 5
@@ -422,6 +419,9 @@ worker:
       enabled: false
     pyiceberg:
       # -- Whether to enable support for pyiceberg. For metadata access, two python packages must be installed on the worker virtual environment, i.e. hdfs-native and pyiceberg. Use a prebuilt image or .Values.runtime.composed.requirements.
+      enabled: false
+    deltalake:
+      # -- Whether to enable Delta Lake sinks. Workers check at startup that the deltalake package (1.2.0 or later) is installed, which the default `runtime.composed.polarsExtras` does.
       enabled: false
 
   # -- Out-of-core execution: when memory runs low, workers spill data to disk instead of running out of memory.
@@ -875,7 +875,7 @@ scheduler:
 tests:
   images:
     - repository: "polarsinc/polars-nanook-compute-tests"
-      tag: "0.13.0"
+      tag: "0.14.0"
       pullPolicy: IfNotPresent
 
   # -- Helm hook delete policy: https://helm.sh/docs/topics/charts_hooks/#hook-deletion-policies

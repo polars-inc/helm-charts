@@ -491,3 +491,18 @@ scheduler drives the pool to it; a ceiling of 0 below means unbounded.
   {{- end -}}
   {{- if or (eq $ceiling 0) (ge $ceiling $required) }}{{ $required }}{{ end -}}
 {{- end -}}
+
+{{/*
+Environment of a runtime container: .Values.env, then the component's own env.
+An entry of the component's env replaces a .Values.env entry of the same name,
+since duplicate names in a pod spec break server-side apply.
+Takes a dict with "root" (the chart context) and "env" (the component's list of
+EnvVar).
+*/}}
+{{- define "polars.runtimeEnv" -}}
+  {{- $names := dict -}}
+  {{- range .env }}{{ $_ := set $names .name true }}{{ end -}}
+  {{- $merged := list -}}
+  {{- range .root.Values.env }}{{ if not (hasKey $names .name) }}{{ $merged = append $merged . }}{{ end }}{{ end -}}
+  {{- with concat $merged (.env | default list) }}{{ toYaml . }}{{ end -}}
+{{- end }}
