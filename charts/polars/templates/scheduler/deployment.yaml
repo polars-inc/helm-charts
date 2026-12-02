@@ -322,8 +322,11 @@ spec:
             - name: POLARS_EULA_ACCEPTED
               value: "yes"
 {{- end }}
-{{- with include "polars.runtimeEnv" (dict "root" . "env" .Values.scheduler.deployment.runtimeContainer.env) }}
-            {{- . | nindent 12 }}
+{{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+{{- end }}
+{{- with .Values.scheduler.deployment.runtimeContainer.env }}
+            {{- toYaml . | nindent 12 }}
 {{- end }}
 {{- if .Values.scheduler.deployment.runtimeContainer.lifecycleHooks }}
           lifecycle:

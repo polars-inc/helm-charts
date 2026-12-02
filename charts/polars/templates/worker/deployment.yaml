@@ -324,8 +324,11 @@ spec:
             - name: NANOOK__cpu_reserved
               value: {{ . | quote }}
 {{- end }}
-{{- with include "polars.runtimeEnv" (dict "root" . "env" .Values.worker.deployment.runtimeContainer.env) }}
-            {{- . | nindent 12 }}
+{{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+{{- end }}
+{{- with .Values.worker.deployment.runtimeContainer.env }}
+            {{- toYaml . | nindent 12 }}
 {{- end }}
 {{- if .Values.worker.deployment.runtimeContainer.lifecycleHooks }}
           lifecycle:

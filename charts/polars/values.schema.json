@@ -280,7 +280,7 @@
         "env": {
             "allOf": [
                 {
-                    "description": "Environment variables for both the scheduler and worker runtime containers, for example `RUST_LOG` for the log filter or the `OTEL_*` variables that configure OTLP export. The per-component `runtimeContainer.env` lists come after these, so they override an entry with the same name.",
+                    "description": "Environment variables for both the scheduler and worker runtime containers, for example `RUST_LOG` for the log filter or the `OTEL_*` variables that configure OTLP export. They come after the variables the chart sets, followed by the per-component `runtimeContainer.env` lists.",
                     "type": "array"
                 },
                 {
