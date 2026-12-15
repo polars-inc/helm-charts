@@ -49,6 +49,30 @@ entries:
   - annotations:
       category: Analytics
     apiVersion: v2
+    appVersion: 0.11.2
+    created: "2026-12-15T16:43:53.692962801Z"
+    description: Distributed query execution engine for Polars
+    digest: bbf40972adb64885fdcfe2f26e162798577709644ea6b1eb8f1193a456acdc9b
+    home: https://pola.rs/nanook/
+    keywords:
+    - polars
+    - distributed-computing
+    - query-engine
+    maintainers:
+    - email: developers@polars.tech
+      name: Polars
+      url: https://github.com/polars-inc
+    name: polars
+    sources:
+    - https://github.com/pola-rs/polars
+    - https://github.com/polars-inc/helm-charts
+    type: application
+    urls:
+    - https://github.com/polars-inc/helm-charts/releases/download/polars-4.0.1/polars-4.0.1.tgz
+    version: 4.0.1
+  - annotations:
+      category: Analytics
+    apiVersion: v2
     appVersion: 0.11.1
     created: "2026-12-02T14:32:01.723921504Z"
     description: Distributed query execution engine for Polars
@@ -1219,4 +1243,4 @@ entries:
     urls:
     - https://github.com/polars-inc/helm-charts/releases/download/polars-k8s-operator-0.1.0-alpha.1/polars-k8s-operator-0.1.0-alpha.1.tgz
     version: 0.1.0-alpha.1
-generated: "2026-12-11T14:06:31.707137836Z"
+generated: "2026-12-15T16:43:53.693209462Z"
