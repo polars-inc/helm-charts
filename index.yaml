@@ -1008,6 +1008,20 @@ entries:
     version: 0.0.6
   polars-k8s-operator:
   - apiVersion: v2
+    appVersion: 0.2.0
+    created: "2026-12-30T13:56:24.66150084Z"
+    description: Kubernetes operator for managing Polars Nanook clusters
+    digest: ef06e57e1d44d3fb8a31144cc1623d93ba9d7dd52f769f83dfafb8ecdffe151b
+    keywords:
+    - kubernetes
+    - operator
+    - polars
+    name: polars-k8s-operator
+    type: application
+    urls:
+    - https://github.com/polars-inc/helm-charts/releases/download/polars-k8s-operator-0.2.0/polars-k8s-operator-0.2.0.tgz
+    version: 0.2.0
+  - apiVersion: v2
     appVersion: 0.1.0-alpha.17
     created: "2026-12-30T10:47:10.158735373Z"
     description: Kubernetes operator for managing Polars Clusters
@@ -1257,4 +1271,4 @@ entries:
     urls:
     - https://github.com/polars-inc/helm-charts/releases/download/polars-k8s-operator-0.1.0-alpha.1/polars-k8s-operator-0.1.0-alpha.1.tgz
     version: 0.1.0-alpha.1
-generated: "2026-12-30T10:47:10.158880461Z"
+generated: "2026-12-30T13:56:24.661766892Z"
